@@ -8,12 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
 - `mkdocs.yml` with MkDocs Material theme; docs pages `docs/index.md`, `docs/api.md`, `docs/STYLE_GUIDE.md`.
 - `docs/STYLE_GUIDE.md` — conventions for naming, docstrings, error handling, and tests.
 - `docs/index.md` — quick-start guide with pool-vs-decorator comparison table.
 - `docs/api.md` — auto-generated API reference via `mkdocstrings`.
 
 ### Changed
+
 - `src/twat_mp/__init__.py`: `main()` now prints `twat-mp v<version>` instead of dispatching
   through Fire (which choked on pytest's `sys.argv`). The full Fire CLI remains accessible via
   the `twat-mp` script entry point.
@@ -22,13 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or benchmark dependencies).
 
 ### Fixed
+
 - `test_main_outputs_version` now passes: `twat_mp.main()` emits `"twat-mp v<version>"` on stdout.
 
----
+______________________________________________________________________
 
 ## [3.0.0] - YYYY-MM-DD (MVP Streamline Release)
 
 ### Added
+
 - `WorkerError` is now explicitly exported in `src/twat_mp/__init__.py` for better public API consistency.
 - `CLEANUP.txt` and `REPO_CONTENT.txt` added to `.gitignore` as they are generated files.
 - Comprehensive API reference documentation (`API_REFERENCE.md`) and architecture diagrams (`docs/architecture.md`) created.
@@ -36,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Debug mode with detailed logging implemented, controllable via `set_debug_mode()`.
 
 ### Changed
+
 - **Project Focus & Documentation (MVP Streamlining):**
   - `README.md`, `API_REFERENCE.md`, and `docs/architecture.md` updated to emphasize synchronous features (Pathos-based) as the core MVP. Asynchronous features (`aiomultiprocess`-based: `AsyncMultiPool`, `apmap`) are now explicitly marked as "Experimental / Future Work".
   - `src/twat_mp/__init__.py` updated to export only synchronous MVP components and `WorkerError`. Async components (`AsyncMultiPool`, `apmap`) are commented out of `__all__` and their direct imports, with a note regarding MVP isolation. This ensures the public API for v1.0 is focused and stable.
@@ -56,12 +61,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Improved docstrings across modules for clarity and added examples.
 
 ### Fixed
+
 - Corrected project description in `.cursor/rules/0project.mdc` from `twat-fs` to `twat-mp`.
 - Resolved issues with `hatch-vcs` build configuration by ensuring `[tool.hatch.version]` was correctly set up in `pyproject.toml`.
 - Fixed test assertions related to error handling to align with the new `WorkerError` and improved propagation.
 - `test_pool_reuse_failure` in `tests/test_twat_mp.py` updated to correctly reflect and document the behavior of Pathos pools after context exit.
 
 ### Removed
+
 - `LOG.md`: Its content was largely redundant with `CHANGELOG.md` and development history.
 - `VERSION.txt`: Made redundant by the use of `hatch-vcs` for dynamic versioning from Git tags.
 
@@ -116,8 +123,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated project dependencies to include optional aiomultiprocess support
 - Enhanced type hints and error handling across the codebase
 
-[Unreleased]: https://github.com/twardoch/twat-mp/compare/v2.5.3...HEAD
-[2.5.3]: https://github.com/twardoch/twat-mp/compare/v2.0.0...v2.5.3
-[2.0.0]: https://github.com/twardoch/twat-mp/compare/v1.7.5...v2.0.0
-[1.7.5]: https://github.com/twardoch/twat-mp/compare/v1.7.3...v1.7.5
 // ... existing references ...
+
+[1.7.5]: https://github.com/twardoch/twat-mp/compare/v1.7.3...v1.7.5
+[2.0.0]: https://github.com/twardoch/twat-mp/compare/v1.7.5...v2.0.0
+[2.5.3]: https://github.com/twardoch/twat-mp/compare/v2.0.0...v2.5.3
+[unreleased]: https://github.com/twardoch/twat-mp/compare/v2.5.3...HEAD

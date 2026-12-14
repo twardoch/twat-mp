@@ -32,14 +32,17 @@ class MultiPool:
 Base class for managing Pathos parallel processing pools. This class abstracts the creation and cleanup of a parallel processing pool, automatically choosing the number of nodes (processes or threads) based on the CPU count if not provided.
 
 **Parameters:**
+
 - `pool_class`: The Pathos pool class to instantiate (default: `PathosProcessPool`)
 - `nodes`: The number of processes/threads to use (default: CPU count)
 
 **Methods:**
+
 - `__enter__()`: Enter the runtime context and create the pool
 - `__exit__(exc_type, exc_value, traceback)`: Exit the runtime context, ensuring the pool is properly closed and resources are freed
 
 **Example:**
+
 ```python
 with MultiPool(pool_class=PathosProcessPool) as pool:
     results = pool.map(lambda x: x * 2, range(5))
@@ -57,9 +60,11 @@ class ProcessPool(MultiPool):
 Context manager specifically for creating a process-based pool. This subclass of MultiPool defaults to using the ProcessPool from Pathos.
 
 **Parameters:**
+
 - `nodes`: Number of processes to use (default: CPU count)
 
 **Example:**
+
 ```python
 with ProcessPool() as pool:
     results = pool.map(lambda x: x * 2, range(10))
@@ -76,9 +81,11 @@ class ThreadPool(MultiPool):
 Context manager specifically for creating a thread-based pool. This subclass of MultiPool defaults to using the ThreadPool from Pathos.
 
 **Parameters:**
+
 - `nodes`: Number of threads to use (default: CPU count)
 
 **Example:**
+
 ```python
 with ThreadPool() as pool:
     results = pool.map(lambda x: x * 2, range(10))
@@ -97,12 +104,14 @@ class AsyncMultiPool:
 A context manager for managing an `aiomultiprocess.Pool`. Provides a high-level interface for parallel processing with async/await support.
 
 **Parameters:**
+
 - `processes`: Number of processes to use (default: CPU count).
 - `initializer`: Optional callable to initialize worker processes
 - `initargs`: Arguments to pass to the initializer
 - `**kwargs`: Additional keyword arguments passed to aiomultiprocess.Pool
 
 **Methods:**
+
 - `__aenter__()`: Enter the async context, creating and starting the pool
 - `__aexit__(exc_type, exc_val, exc_tb)`: Exit the async context, closing and joining the pool
 - `map(func, iterable)`: Apply the function to each item in the iterable in parallel
@@ -110,6 +119,7 @@ A context manager for managing an `aiomultiprocess.Pool`. Provides a high-level 
 - `imap(func, iterable)`: Async iterator version of map()
 
 **Example:**
+
 ```python
 async def process_items():
     async with AsyncMultiPool() as pool:
@@ -134,6 +144,7 @@ def func(x):
 Standard parallel map decorator (eager evaluation). Wraps a function so that when it is called with an iterable, the function is applied in parallel using a ProcessPool.
 
 **Example:**
+
 ```python
 @pmap
 def square(x):
@@ -153,6 +164,7 @@ def func(x):
 Lazy parallel map decorator that returns an iterator. Results are yielded as they become available.
 
 **Example:**
+
 ```python
 @imap
 def cube(x):
@@ -173,6 +185,7 @@ def func(x):
 Asynchronous parallel map decorator with automatic result retrieval. Uses the 'amap' method of Pathos pools.
 
 **Example:**
+
 ```python
 @amap
 def double(x):
@@ -194,6 +207,7 @@ async def func(x):
 Decorator for async functions to run in parallel using `AsyncMultiPool`.
 
 **Example:**
+
 ```python
 @apmap # Experimental
 async def double_async(x):

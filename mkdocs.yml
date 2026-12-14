@@ -5,7 +5,6 @@ site_url: https://twardoch.github.io/twat-mp/
 repo_url: https://github.com/twardoch/twat-mp
 repo_name: twardoch/twat-mp
 edit_uri: edit/main/docs/
-
 theme:
   name: material
   palette:
@@ -26,7 +25,6 @@ theme:
     - navigation.sections
     - navigation.top
     - search.highlight
-
 plugins:
   - search
   - mkdocstrings:
@@ -36,13 +34,11 @@ plugins:
             docstring_style: google
             show_source: true
             show_root_heading: true
-
 nav:
   - Home: index.md
   - Architecture: architecture.md
   - API Reference: api.md
   - Style Guide: STYLE_GUIDE.md
-
 markdown_extensions:
   - admonition
   - pymdownx.highlight:

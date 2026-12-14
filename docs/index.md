@@ -47,19 +47,19 @@ with ThreadPool(nodes=8) as pool:
 
 ## When to use which pool
 
-| Workload | Pool | Why |
-|---|---|---|
+| Workload                           | Pool          | Why                                            |
+| ---------------------------------- | ------------- | ---------------------------------------------- |
 | Number crunching, image processing | `ProcessPool` | Bypasses Python's GIL; true parallel execution |
-| Network requests, file reads | `ThreadPool` | Lightweight; avoids process-spawn overhead |
+| Network requests, file reads       | `ThreadPool`  | Lightweight; avoids process-spawn overhead     |
 
 ## Decorator variants
 
-| Decorator | Evaluation | Returns | Best for |
-|---|---|---|---|
-| `pmap` | Eager | `list` | Typical parallel map |
-| `imap` | Lazy | `iterator` | Large inputs, streaming results |
-| `amap` | Submit-now / collect-later | `list` | Fire-and-collect pattern |
-| `mmap(how)` | Configurable | varies | Custom strategies |
+| Decorator   | Evaluation                 | Returns    | Best for                        |
+| ----------- | -------------------------- | ---------- | ------------------------------- |
+| `pmap`      | Eager                      | `list`     | Typical parallel map            |
+| `imap`      | Lazy                       | `iterator` | Large inputs, streaming results |
+| `amap`      | Submit-now / collect-later | `list`     | Fire-and-collect pattern        |
+| `mmap(how)` | Configurable               | varies     | Custom strategies               |
 
 ## Error handling
 
