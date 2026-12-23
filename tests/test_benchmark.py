@@ -21,7 +21,7 @@ def _compute_intensive(x: int) -> int:
 
 def _io_intensive(x: int) -> int:
     """I/O-intensive operation for benchmarking."""
-    import time
+    import time  # noqa: PLC0415
 
     time.sleep(0.001)  # Simulate I/O wait
     return x * 2
@@ -105,9 +105,9 @@ class TestComputeIntensiveBenchmarks:
         implementations = {
             "process_pool": process_map,
             "thread_pool": thread_map,
-            "amap": lambda f: amap(f),
-            "imap": lambda f: imap(f),
-            "pmap": lambda f: pmap(f),
+            "amap": amap,
+            "imap": imap,
+            "pmap": pmap,
         }
 
         # Run once to get reference result

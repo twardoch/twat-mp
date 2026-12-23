@@ -261,3 +261,9 @@ ruvector.db
 dist/
 build/
 *.egg-info/
+.specstory/
+.cursor/
+.cursorrules
+.sisyphus/
+.omc/
+llms.txt

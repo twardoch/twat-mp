@@ -13,9 +13,7 @@ from typing import Any
 
 import pytest
 
-# For testing experimental async features, import directly from the module
-# to bypass __init__.py's MVP isolation.
-from twat_mp.async_mp import AsyncMultiPool, apmap
+from twat_mp import AsyncMultiPool, apmap
 
 
 async def async_double(x: int) -> int:
@@ -26,6 +24,19 @@ async def async_double(x: int) -> int:
 
 async def async_double_no_sleep(x: int) -> int:
     """Simple async function that doubles its input, without sleep."""
+    return x * 2
+
+
+async def async_sum(*args: int) -> int:
+    """Sum the arguments."""
+    await asyncio.sleep(0.01)
+    return sum(args)
+
+
+@apmap
+async def decorated_double(x: int) -> int:
+    """Module level, so that worker processes can import it."""
+    await asyncio.sleep(0.01)
     return x * 2
 
 
@@ -53,7 +64,8 @@ async def test_async_multi_pool_empty() -> None:
 @pytest.mark.asyncio
 async def test_async_multi_pool_error() -> None:
     """Test error handling in pool."""
-    with pytest.raises(ValueError):
+    # Exception types do not survive the process boundary; the message does.
+    with pytest.raises(RuntimeError, match="Error processing"):
         async with AsyncMultiPool() as pool:
             await pool.map(async_raise_error, range(5))
 
@@ -72,10 +84,6 @@ async def test_async_multi_pool_imap() -> None:
 async def test_async_multi_pool_starmap() -> None:
     """Test starmap functionality."""
 
-    async def async_sum(*args: int) -> int:
-        await asyncio.sleep(0.01)
-        return sum(args)
-
     async with AsyncMultiPool() as pool:
         results = await pool.starmap(async_sum, [(1, 2), (3, 4), (5, 6)])
     assert results == [3, 7, 11]
@@ -84,14 +92,18 @@ async def test_async_multi_pool_starmap() -> None:
 @pytest.mark.asyncio
 async def test_apmap_decorator() -> None:
     """Test the apmap decorator."""
-
-    @apmap
-    async def double(x: int) -> int:
-        await asyncio.sleep(0.01)
-        return x * 2
-
-    results = await double(range(5))
+    results = await decorated_double(range(5))
     assert results == [0, 2, 4, 6, 8]
+
+
+@pytest.mark.asyncio
+async def test_map_when_function_is_local_then_raises_instead_of_hanging() -> None:
+    async def local(x: int) -> int:
+        return x
+
+    async with AsyncMultiPool(processes=1) as pool:
+        with pytest.raises(RuntimeError, match="picklable"):
+            await pool.map(local, range(2))
 
 
 @pytest.mark.asyncio

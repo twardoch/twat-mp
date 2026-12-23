@@ -162,7 +162,7 @@ def set_debug_mode(enabled: bool = True) -> None:
         logger.info("Debug mode disabled for twat_mp")
 
 
-def _worker_wrapper(func: Callable[[T], U], item: T, worker_id: int | None = None) -> U:
+def _worker_wrapper[T, U](func: Callable[[T], U], item: T, worker_id: int | None = None) -> U:
     """
     Wrap a worker function to provide better error handling and context.
 
@@ -586,7 +586,7 @@ def mmap(
 
 
 # Pre-configured decorators for common mapping operations
-def pmap(func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
+def pmap[T, U](func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
     """
     Decorator for parallel mapping using a process pool.
 
@@ -617,7 +617,7 @@ def pmap(func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
     return mmap("map")(func)
 
 
-def imap(func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
+def imap[T, U](func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
     """
     Decorator for iterative parallel mapping using a process pool.
 
@@ -654,7 +654,7 @@ def imap(func: Callable[[T], U]) -> Callable[[Iterator[T]], Iterator[U]]:
     return mmap("imap")(func)
 
 
-def amap(func: Callable[[T], U]) -> Callable[[Iterator[T]], Any]:
+def amap[T, U](func: Callable[[T], U]) -> Callable[[Iterator[T]], Any]:
     """
     Decorator for asynchronous parallel mapping using a process pool.
 

@@ -20,14 +20,12 @@ name = "twat-mp"
 dynamic = ["version"]
 description = "Parallel processing utilities using Pathos mpprocessing library"
 readme = "README.md"
-requires-python = ">=3.10" # Minimum Python version required
+requires-python = ">=3.12"
 license = "MIT"
 keywords = ["parallel", "mpprocessing", "pathos", "map", "pool"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
@@ -65,20 +63,13 @@ twat-mp-bench = "twat_mp.__main__:cmd_bench"
 [tool.hatch.build.targets.wheel]
 packages = ["src/twat_mp"]
 
-[tool.hatch.envs.default]
-dependencies = ["mypy>=1.0.0", "ruff>=0.1.0"]
-
 [project.optional-dependencies]
 test = [
-  "pytest>=7.0.0",
-  "pytest-cov>=4.0.0",
-  "pytest-benchmark[histogram]>=4.0.0",
-  "pytest-xdist>=3.5.0",                # For parallel test execution
-  "pytest-asyncio",                     # For async test support
-  "pandas>=2.0.0",                      # Required by some test dependencies
-  "numpy>=1.24.0",                      # Required by pandas
-  "matplotlib>=3.7.0",                  # For benchmark visualization
-
+  "pytest>=8.3.0",
+  "pytest-cov>=6.0.0",
+  "pytest-benchmark>=5.1.0",
+  "pytest-xdist>=3.5.0",    # For parallel test execution
+  "pytest-asyncio>=0.25.0", # For async test support
 ]
 aio = [
   "aiomultiprocess>=0.9.1", # For asynchronous multiprocessing features
@@ -90,38 +81,13 @@ docs = [
   "mkdocs-material>=9.5.0",
   "mkdocstrings[python]>=0.27.0",
 ]
-all = [
-  "twat>=1.0.0",
-  "pathos>=0.3.3",
-  "aiomultiprocess>=0.9.1", # Ensure aiomultiprocess is part of 'all'
-  # Alternatively, could be "twat-mp[aio]" if preferred, but direct listing is also fine.
-]
+all = ["aiomultiprocess>=0.9.1"]
 
-[tool.hatch.envs.test]
-dependencies = ["twat-mp[test]"]
-
-[tool.hatch.envs.test.scripts]
-# Regular tests can run in parallel
-test = "python -m pytest -n auto --ignore=tests/test_async_mp.py {args:tests}"
-test-cov = "python -m pytest -p no:xdist -m \"not benchmark\" -k \"not test_parallel_vs_sequential_performance and not test_large_data_handling and not test_nested_pools\" --ignore=tests/test_async_mp.py --cov-report=term-missing --cov-config=pyproject.toml --cov=src/twat_mp --cov=tests {args:tests}"
-# Benchmarks must run sequentially
-bench = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only"
-bench-save = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only --benchmark-json=benchmark/results.json"
-bench-hist = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only --benchmark-histogram=benchmark/hist"
-bench-compare = "python -m pytest-benchmark compare benchmark/results.json --sort fullname --group-by func"
-
-[tool.hatch.envs.lint]
-detached = true
-dependencies = ["black>=23.1.0", "mypy>=1.0.0", "ruff>=0.1.0"]
-
-[tool.hatch.envs.lint.scripts]
-typing = "mypy --install-types --non-interactive {args:src/twat_mp tests}"
-style = ["ruff check {args:.}", "ruff format {args:.}"]
-fmt = ["ruff format {args:.}", "ruff check --fix {args:.}"]
-all = ["style", "typing"]
+[tool.hatch.envs.hatch-test]
+features = ["test", "aio"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 line-length = 120
 [tool.ruff.format]
 quote-style = "double"
@@ -205,7 +171,7 @@ tests = ["tests", "*/twat-mp/tests"]
 exclude_lines = ["no cov", "if __name__ == .__main__.:", "if TYPE_CHECKING:"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

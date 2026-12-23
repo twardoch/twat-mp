@@ -20,13 +20,14 @@ Example:
     import asyncio
     from twat_mp import AsyncMultiPool, apmap
 
+    # Worker functions must be defined at module level.
+    async def work(x):
+        await asyncio.sleep(0.1)  # Simulate I/O or CPU work
+        return x * 2
+
     # Using the context manager directly
     async def main():
         async with AsyncMultiPool() as pool:
-            async def work(x):
-                await asyncio.sleep(0.1)  # Simulate I/O or CPU work
-                return x * 2
-
             results = await pool.map(work, range(10))
             print(results)  # [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]
 
@@ -46,8 +47,9 @@ Example:
 """
 
 import logging
+import pickle
 import traceback
-from functools import wraps
+from functools import partial, wraps
 from typing import (
     Any,
     TypeVar,
@@ -92,6 +94,27 @@ def _check_aiomultiprocess() -> None:
             "Required dependency 'aiomultiprocess' is not installed. "
             "Please install it with: pip install 'twat-mp[aio]' or pip install aiomultiprocess"
         )
+
+
+def _check_picklable(func: Callable[..., Any]) -> None:
+    """Fail at once on a function that workers cannot receive.
+
+    aiomultiprocess otherwise waits forever for a result that never comes.
+    """
+    try:
+        pickle.dumps(func)
+    except (pickle.PicklingError, AttributeError, TypeError) as e:
+        msg = f"Worker function must be picklable (define it at module level): {e}"
+        raise RuntimeError(msg) from e
+
+
+def _call_wrapped(wrapper: Any, item: Any) -> Awaitable[Any]:
+    """Run the function behind an ``apmap`` wrapper inside a worker.
+
+    The decorated name refers to the wrapper, so the original function cannot be
+    pickled by reference; the wrapper can.
+    """
+    return wrapper.__wrapped__(item)
 
 
 class AsyncMultiPool:
@@ -309,6 +332,7 @@ class AsyncMultiPool:
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
+        _check_picklable(func)
         try:
             return await self.pool.map(func, iterable)
         except Exception as e:
@@ -358,6 +382,7 @@ class AsyncMultiPool:
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
+        _check_picklable(func)
         try:
             return await self.pool.starmap(func, iterable)
         except Exception as e:
@@ -399,16 +424,17 @@ class AsyncMultiPool:
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
+        _check_picklable(func)
         try:
-            # Use explicit async for loop to yield results
-            async for result in self.pool.imap(func, iterable):
+            # PoolResult yields in input order, each as soon as it is ready
+            async for result in self.pool.map(func, iterable):
                 yield result
         except Exception as e:
             logger.error(f"Error during parallel imap operation: {e}")
             raise RuntimeError(f"Error during parallel imap operation: {e}") from e
 
 
-def apmap(
+def apmap[T, U](
     func: Callable[[T], Awaitable[U]],
 ) -> Callable[[Iterable[T]], Awaitable[list[U]]]:
     """
@@ -465,7 +491,7 @@ def apmap(
         """
         try:
             async with AsyncMultiPool() as pool:
-                return await pool.map(func, iterable)
+                return await pool.map(partial(_call_wrapped, wrapper), iterable)
         except Exception as e:
             logger.error(f"Error in apmap decorator: {e}")
             raise RuntimeError(f"Error in parallel processing: {e}") from e

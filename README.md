@@ -90,13 +90,15 @@ Ideal for tasks that perform heavy computations.
 ```python
 from twat_mp import ProcessPool
 
+
 def calculate_square(x):
     # Simulate a CPU-intensive calculation
     # In a real scenario, this would be actual computation
     result = 0
-    for _ in range(x * 10000): # Ensure this is not too small to see effect
-        result +=1
+    for _ in range(x * 10000):  # Ensure this is not too small to see effect
+        result += 1
     return x * x
+
 
 if __name__ == "__main__":
     with ProcessPool() as pool:
@@ -114,7 +116,8 @@ Suitable for tasks that spend time waiting for external operations like network 
 ```python
 from twat_mp import ThreadPool
 import time
-import requests # Make sure to install: pip install requests
+import requests  # Make sure to install: pip install requests
+
 
 def fetch_url_status(url):
     try:
@@ -123,13 +126,14 @@ def fetch_url_status(url):
     except requests.RequestException as e:
         return url, str(e)
 
+
 if __name__ == "__main__":
     urls = [
         "https://www.python.org",
         "https://www.github.com",
-        "https://nonexistent.example.com" # Example of a failing URL
+        "https://nonexistent.example.com",  # Example of a failing URL
     ]
-    with ThreadPool(nodes=len(urls)) as pool: # Using more threads for I/O
+    with ThreadPool(nodes=len(urls)) as pool:  # Using more threads for I/O
         results = pool.map(fetch_url_status, urls)
         for url, status in results:
             print(f"Status for {url}: {status}")
@@ -143,26 +147,30 @@ Decorators provide a concise way to parallelize functions.
 from twat_mp import pmap, imap, amap
 import time
 
+
 # @pmap: Eager parallel map
 @pmap
 def process_data_pmap(item):
     # print(f"pmap processing {item}")
-    time.sleep(0.01) # Simulate work
+    time.sleep(0.01)  # Simulate work
     return item * 2
+
 
 # @imap: Lazy parallel map (results as an iterator)
 @imap
 def process_data_imap(item):
     # print(f"imap processing {item}")
-    time.sleep(0.01) # Simulate work
+    time.sleep(0.01)  # Simulate work
     return item * 3
+
 
 # @amap: Asynchronous-style map (collects all results)
 @amap
 def process_data_amap(item):
     # print(f"amap processing {item}")
-    time.sleep(0.01) # Simulate work
+    time.sleep(0.01)  # Simulate work
     return item * 4
+
 
 if __name__ == "__main__":
     data = range(5)
@@ -172,7 +180,7 @@ if __name__ == "__main__":
 
     print("imap results:")
     for res_imap in process_data_imap(data):
-        print(res_imap, end=" ") # 0 3 6 9 12
+        print(res_imap, end=" ")  # 0 3 6 9 12
     print()
 
     print("amap results:", list(process_data_amap(data)))
@@ -189,55 +197,62 @@ Combines `async/await` with multiprocessing.
 
 ```python
 import asyncio
-from twat_mp import AsyncMultiPool # Requires 'aio' extra
+from twat_mp import AsyncMultiPool  # Requires 'aio' extra
+
 
 async def async_work(x):
     await asyncio.sleep(0.1)  # Simulate async I/O or CPU work in an async context
     return x * 2
+
 
 async def main_async_pool():
     # Ensure AsyncMultiPool is imported if 'aio' extra is installed
     # and you intend to use these experimental features.
     # from twat_mp import AsyncMultiPool
 
-    async with AsyncMultiPool() as pool: # Experimental
+    async with AsyncMultiPool() as pool:  # Experimental
         results = await pool.map(async_work, range(5))
         print(f"AsyncMultiPool results: {results}")
         # Expected: AsyncMultiPool results: [0, 2, 4, 6, 8]
+
 
 if __name__ == "__main__":
     # To run this example, ensure 'aio' extra is installed.
     # You might need to check if AsyncMultiPool is available due to its optional dependency.
     try:
         from twat_mp import AsyncMultiPool
+
         asyncio.run(main_async_pool())
     except ImportError:
         print("Async features not available. Install with 'pip install \"twat-mp[aio]\"'")
     except RuntimeError as e:
-        print(f"Async example runtime error: {e}") # Handles test hangs etc.
-
+        print(f"Async example runtime error: {e}")  # Handles test hangs etc.
 ```
 
 #### Using `@apmap` Decorator (Experimental)
 
 ```python
 import asyncio
-from twat_mp import apmap # Requires 'aio' extra
+from twat_mp import apmap  # Requires 'aio' extra
 
-@apmap # Experimental
+
+@apmap  # Experimental
 async def double_async_apmap(x):
     await asyncio.sleep(0.1)  # Simulate async work
     return x * 2
+
 
 async def main_apmap_example():
     results = await double_async_apmap(range(5))
     print(f"apmap decorated results: {results}")
     # Expected: apmap decorated results: [0, 2, 4, 6, 8]
 
+
 if __name__ == "__main__":
     # To run this example, ensure 'aio' extra is installed.
     try:
         from twat_mp import apmap
+
         asyncio.run(main_apmap_example())
     except ImportError:
         print("Async features not available. Install with 'pip install \"twat-mp[aio]\"'")
@@ -252,8 +267,10 @@ if __name__ == "__main__":
 ```python
 # Conceptual example for parallel image resizing
 from twat_mp import ProcessPool
+
 # from PIL import Image # Requires: pip install Pillow
 import os
+
 
 def resize_image(image_path):
     # Placeholder for actual image processing
@@ -261,8 +278,9 @@ def resize_image(image_path):
     # with Image.open(image_path) as img:
     #     resized_img = img.resize((img.width // 2, img.height // 2))
     #     # save resized_img
-    time.sleep(0.1) # Simulate work
+    time.sleep(0.1)  # Simulate work
     return f"Resized {os.path.basename(image_path)}"
+
 
 if __name__ == "__main__":
     # Create dummy image files for the example
@@ -274,7 +292,7 @@ if __name__ == "__main__":
     #     image_files.append(fp)
 
     # Assuming image_files is a list of paths to image files
-    image_files = [f"image_{i}.png" for i in range(5)] # Dummy list
+    image_files = [f"image_{i}.png" for i in range(5)]  # Dummy list
 
     if image_files:
         with ProcessPool() as pool:
@@ -293,6 +311,7 @@ from twat_mp import ThreadPool
 import requests
 # from bs4 import BeautifulSoup # Requires: pip install beautifulsoup4
 
+
 def fetch_page_title(url):
     try:
         # print(f"Fetching {url}...")
@@ -300,10 +319,11 @@ def fetch_page_title(url):
         response.raise_for_status()
         # soup = BeautifulSoup(response.text, 'html.parser')
         # title = soup.title.string if soup.title else "No title"
-        time.sleep(0.1) # Simulate network latency and parsing
+        time.sleep(0.1)  # Simulate network latency and parsing
         return f"Title for {url}: Fetched (simulated)"
     except requests.RequestException as e:
         return f"Error fetching {url}: {e}"
+
 
 if __name__ == "__main__":
     urls_to_scrape = [
@@ -412,13 +432,7 @@ We encourage contributions to `twat-mp`! Please follow these guidelines:
 
 #### Testing
 
-- Tests are written using [Pytest](https://docs.pytest.org/).
-- **Running Tests:**
-  - Core synchronous tests: `hatch run test:test` (runs tests in parallel, ignores async tests).
-  - To run specific tests or with coverage: `hatch run test:test-cov`.
-  - Asynchronous tests (require `[aio]` extra) are typically in `tests/test_async_mp.py` and can be run specifically if needed, e.g., `pytest tests/test_async_mp.py`. Project configuration aims to skip these by default if `aiomultiprocess` is not available or if explicitly excluded.
-- **Benchmarks:** Performance benchmarks use `pytest-benchmark`. Run with `hatch run test:bench`.
-- New features should include corresponding tests. Bug fixes should ideally include a test that reproduces the bug.
+`uvx hatch test` runs the whole suite, including the async tests and benchmarks.
 
 #### Dependencies
 
@@ -437,9 +451,9 @@ We encourage contributions to `twat-mp`! Please follow these guidelines:
 1. **Make your changes.** Ensure you add tests and update documentation if necessary.
 1. **Run linters and tests** locally to ensure everything passes:
    ```bash
-   hatch run lint:all
-   hatch run test:test
-   hatch run test:test-cov
+   uvx ruff check --no-fix src tests
+   uvx ruff format --check src tests
+   uvx hatch test
    ```
 1. **Commit your changes** with clear and descriptive commit messages.
 1. **Push your branch** to your fork: `git push origin feature/your-feature-name`.

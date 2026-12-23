@@ -4,6 +4,8 @@ from __future__ import annotations
 from .__version__ import __version__
 
 
+# aiomultiprocess (the `aio` extra) is only needed when these are used.
+from twat_mp.async_mp import AsyncMultiPool, apmap
 from twat_mp.mp import (
     MultiPool,
     ProcessPool,
@@ -15,9 +17,6 @@ from twat_mp.mp import (
     pmap,
     set_debug_mode,
 )
-
-# TODO: MVP Isolation - Async features temporarily disabled due to test environment hangs.
-# from twat_mp.async_mp import AsyncMultiPool, apmap
 
 
 def main() -> None:
@@ -32,14 +31,14 @@ def main() -> None:
 
 
 __all__ = [
-    # "AsyncMultiPool",  # Temporarily disabled for MVP
+    "AsyncMultiPool",
     "MultiPool",
     "ProcessPool",
     "ThreadPool",
     "WorkerError",
     "__version__",
     "amap",
-    # "apmap",           # Temporarily disabled for MVP
+    "apmap",
     "imap",
     "main",
     "mmap",

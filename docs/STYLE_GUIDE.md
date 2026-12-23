@@ -4,7 +4,7 @@ This document describes the conventions used in `twat-mp` source code and tests.
 
 ## Python version target
 
-- Minimum: **Python 3.10**
+- Minimum: **Python 3.12**
 - Use `from __future__ import annotations` in every module for PEP 563 deferred evaluation.
 - Use `X | Y` union syntax (not `Union[X, Y]`), `list[T]` (not `List[T]`), etc.
 

@@ -5,6 +5,21 @@ All notable changes to the `twat-mp` project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0]
+
+### Changed
+
+- Require Python 3.12 or later.
+- `AsyncMultiPool` and `apmap` are exported from `twat_mp` again (the `aio` extra provides `aiomultiprocess`).
+- Worker functions passed to `AsyncMultiPool` must be picklable; an unpicklable one raises `RuntimeError`.
+
+### Fixed
+
+- `AsyncMultiPool.imap` called a method that `aiomultiprocess.Pool` does not have.
+- A local worker function made `map` and `starmap` wait forever.
+- `apmap` failed because the decorated name shadows the function workers must import.
+- The test environment now installs the async and benchmark plugins.
+
 ## [Unreleased]
 
 ### Added
