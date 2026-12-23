@@ -64,18 +64,14 @@ T = TypeVar("T")
 U = TypeVar("U")
 
 
-def _serialize(func: Callable[..., Any], *args: Any) -> bytes:
-    """Run queue reducers once, before the feeder can silently drop a task."""
+def _checked[T](func: Callable[..., Any], item: T) -> T:
+    """Catch pickling errors before the queue feeder can silently drop a task."""
+    # We accept pickling twice (here and in the queue) so schedulers see the originals.
     try:
-        return bytes(ForkingPickler.dumps((func, args)))
+        ForkingPickler.dumps((func, item))
     except Exception as e:
         raise RuntimeError(f"Worker function and arguments must be picklable: {e}") from e
-
-
-async def _run_task(payload: bytes) -> Any:
-    """Decode inside the coroutine so the pool propagates decoding failures."""
-    func, args = ForkingPickler.loads(payload)
-    return await func(*args)
+    return item
 
 
 def _call_wrapped(wrapper: Any, item: Any) -> Awaitable[Any]:
@@ -274,7 +270,7 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            return await self.pool.map(_run_task, (_serialize(func, item) for item in iterable))
+            return await self.pool.map(func, (_checked(func, item) for item in iterable))
         except Exception as e:
             logger.error(f"Error during parallel map operation: {e}")
             raise RuntimeError(f"Error during parallel map operation: {e}") from e
@@ -321,7 +317,7 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            return await self.pool.map(_run_task, (_serialize(func, *args) for args in iterable))
+            return await self.pool.starmap(func, (_checked(func, args) for args in iterable))
         except Exception as e:
             logger.error(f"Error during parallel starmap operation: {e}")
             raise RuntimeError(f"Error during parallel starmap operation: {e}") from e
@@ -336,7 +332,7 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            async for result in self.pool.map(_run_task, (_serialize(func, item) for item in iterable)):
+            async for result in self.pool.map(func, (_checked(func, item) for item in iterable)):
                 yield result
         except Exception as e:
             logger.error(f"Error during parallel imap operation: {e}")

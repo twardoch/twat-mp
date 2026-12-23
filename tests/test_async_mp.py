@@ -12,9 +12,12 @@ import asyncio
 import multiprocessing
 import subprocess
 import sys
+from queue import SimpleQueue
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+from aiomultiprocess import Pool
 
 from twat_mp import AsyncMultiPool, apmap
 
@@ -111,6 +114,26 @@ async def test_apmap_decorator(direct: bool) -> None:
     double = apmap(async_double) if direct else decorated_double
     async with asyncio.timeout(10):
         assert await double(range(5)) == [0, 2, 4, 6, 8]
+
+
+@pytest.mark.parametrize("method", ["map", "starmap", "imap"])
+async def test_scheduler_receives_original_work(method: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Exercise the real queue_work without starting worker processes.
+    monkeypatch.setattr(Pool, "init", Mock())
+    monkeypatch.setattr(Pool, "results", AsyncMock(return_value=[3]))
+    scheduler = Mock()
+    scheduler.schedule_task.return_value = 0
+    async with AsyncMultiPool(processes=1, scheduler=scheduler) as pool:
+        assert pool.pool is not None
+        pool.pool.queues[0] = (SimpleQueue(), SimpleQueue())
+        if method == "starmap":
+            await pool.starmap(async_sum, [(1, 2)])
+        elif method == "imap":
+            await anext(pool.imap(async_sum, [3]))
+        else:
+            await pool.map(async_sum, [3])
+    args = (1, 2) if method == "starmap" else (3,)
+    scheduler.schedule_task.assert_called_once_with(1, async_sum, args, {})
 
 
 @pytest.mark.parametrize("method", ["map", "starmap", "imap"])
