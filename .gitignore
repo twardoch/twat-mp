@@ -49,3 +49,6 @@ llms.txt
 
 # This repository
 /ruvector.db
+
+# Libraries are tested against current releases
+uv.lock
