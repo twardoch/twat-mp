@@ -169,7 +169,11 @@ def test_preflight_releases_duplicate_pipe_writer() -> None:
     with reader:
         with writer:
             assert _checked(async_double, writer) is writer
-        assert reader.poll(1), "Preflight left a duplicate writer open"
+        try:
+            ended = reader.poll(1)
+        except BrokenPipeError:  # Windows reports the end of the pipe here.
+            ended = True
+        assert ended, "Preflight left a duplicate writer open"
         with pytest.raises(EOFError):
             reader.recv_bytes()
 
