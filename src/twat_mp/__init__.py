@@ -1,3 +1,4 @@
+# this_file: src/twat_mp/__init__.py
 """twat-mp: Parallel processing utilities for twat using pathos and aiomultiprocess."""
 
 from __future__ import annotations

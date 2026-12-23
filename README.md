@@ -76,10 +76,15 @@ pip install 'twat-mp[all,dev]'
 It also registers as the `mp` plugin for the `twat` host and exposes a lightweight CLI smoke-test surface:
 
 ```bash
-python -m twat_mp
-twat-mp
-twat mp
+twat-mp version                      # installed version
+twat-mp pmap --workers=4             # explain the pmap decorator
+twat-mp pfilter --workers=4          # explain parallel filtering
+twat-mp bench --n=100 --workers=4    # time a sequential and a parallel map
+python -m twat_mp version            # the same without the script
+twat mp                              # through twat: prints the version only
 ```
+
+`twat-mp-version`, `twat-mp-pmap`, `twat-mp-pfilter` and `twat-mp-bench` are shortcuts.
 
 ### Synchronous Parallelism
 
