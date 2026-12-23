@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-23
+
 ### Fixed
 
 - Async pool preflight no longer leaks a file descriptor for each connection or socket when another argument
