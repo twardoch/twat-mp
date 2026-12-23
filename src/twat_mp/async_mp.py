@@ -64,11 +64,16 @@ T = TypeVar("T")
 U = TypeVar("U")
 
 
+async def _run_task[U](func: Callable[..., Awaitable[U]], *args: Any) -> U:
+    """Make the call inside the future so the worker reports call errors too."""
+    return await func(*args)
+
+
 def _checked[T](func: Callable[..., Any], item: T) -> T:
-    """Catch pickling errors before the queue feeder can silently drop a task."""
-    # We accept pickling twice (here and in the queue) so schedulers see the originals.
+    """Check the queue round trip while preserving the original arguments for scheduling."""
     try:
-        ForkingPickler.dumps((func, item))
+        # Loading redeems duplicated file descriptors so the temporary copy can close them.
+        ForkingPickler.loads(ForkingPickler.dumps((func, item)))
     except Exception as e:
         raise RuntimeError(f"Worker function and arguments must be picklable: {e}") from e
     return item
@@ -270,7 +275,8 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            return await self.pool.map(func, (_checked(func, item) for item in iterable))
+            worker = partial(_run_task, func)
+            return await self.pool.map(worker, (_checked(worker, item) for item in iterable))
         except Exception as e:
             logger.error(f"Error during parallel map operation: {e}")
             raise RuntimeError(f"Error during parallel map operation: {e}") from e
@@ -317,7 +323,8 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            return await self.pool.starmap(func, (_checked(func, args) for args in iterable))
+            worker = partial(_run_task, func)
+            return await self.pool.starmap(worker, (_checked(worker, args) for args in iterable))
         except Exception as e:
             logger.error(f"Error during parallel starmap operation: {e}")
             raise RuntimeError(f"Error during parallel starmap operation: {e}") from e
@@ -332,7 +339,8 @@ class AsyncMultiPool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
         try:
-            async for result in self.pool.map(func, (_checked(func, item) for item in iterable)):
+            worker = partial(_run_task, func)
+            async for result in self.pool.map(worker, (_checked(worker, item) for item in iterable)):
                 yield result
         except Exception as e:
             logger.error(f"Error during parallel imap operation: {e}")

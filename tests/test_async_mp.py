@@ -20,6 +20,7 @@ import pytest
 from aiomultiprocess import Pool
 
 from twat_mp import AsyncMultiPool, apmap
+from twat_mp.async_mp import _checked
 
 
 def test_import_does_not_load_async_extra() -> None:
@@ -133,7 +134,40 @@ async def test_scheduler_receives_original_work(method: str, monkeypatch: pytest
         else:
             await pool.map(async_sum, [3])
     args = (1, 2) if method == "starmap" else (3,)
-    scheduler.schedule_task.assert_called_once_with(1, async_sum, args, {})
+    worker = scheduler.schedule_task.call_args.args[1]
+    scheduler.schedule_task.assert_called_once_with(1, worker, args, {})
+    assert await worker(*args) == 3
+
+
+@pytest.mark.parametrize(("method", "error"), [("starmap", "TypeError"), ("map", "TypeError"), ("imap", "ValueError")])
+async def test_invalid_worker_call_fails_promptly(method: str, error: str) -> None:
+    async with asyncio.timeout(5), AsyncMultiPool(processes=1) as pool:
+        with pytest.raises(RuntimeError, match=error):
+            if method == "starmap":
+                await pool.starmap(async_double, [(1, 2)])
+            elif method == "map":
+                await pool.map(int, [1])
+            else:
+                await anext(pool.imap(int, ["invalid"]))
+
+
+def test_preflight_rejects_argument_that_cannot_be_unpickled() -> None:
+    class BadArgument:
+        def __reduce__(self) -> tuple[type[int], tuple[str]]:
+            return int, ("invalid",)
+
+    with pytest.raises(RuntimeError, match="invalid literal"):
+        _checked(async_double, BadArgument())
+
+
+def test_preflight_releases_duplicate_pipe_writer() -> None:
+    reader, writer = multiprocessing.Pipe(duplex=False)
+    with reader:
+        with writer:
+            assert _checked(async_double, writer) is writer
+        assert reader.poll(1), "Preflight left a duplicate writer open"
+        with pytest.raises(EOFError):
+            reader.recv_bytes()
 
 
 @pytest.mark.parametrize("method", ["map", "starmap", "imap"])

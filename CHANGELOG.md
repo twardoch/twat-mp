@@ -17,7 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Custom schedulers receive the original worker and arguments in async `map`, `starmap` and `imap`.
+- In async `map`, `starmap` and `imap`, custom schedulers receive a wrapped worker and the original arguments.
+- Wrong argument counts, non-awaitable results and errors raised when calling a worker now reach the caller
+  as `RuntimeError` instead of leaving it waiting indefinitely.
+- Async pool preflight now unpickles tasks in the parent to catch reconstruction errors and release duplicate
+  pipe descriptors so readers can observe EOF.
 - `AsyncMultiPool.imap` called a method that `aiomultiprocess.Pool` does not have.
 - Async `map`, `starmap` and `imap` raise `RuntimeError` for unpicklable workers or arguments instead of hanging.
 - Both `@apmap` and `apmap(function)` work with module-level async functions.
