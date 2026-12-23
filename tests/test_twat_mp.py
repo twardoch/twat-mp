@@ -37,8 +37,9 @@ def test_public_exports_import() -> None:
         assert getattr(twat_mp, name) is not None
 
 
-def test_main_outputs_version(capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_outputs_version(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     """The lightweight plugin CLI exposes a stable smoke-testable main()."""
+    monkeypatch.setattr("sys.argv", ["twat.mp"])
     twat_mp.main()
 
     assert "twat-mp v" in capsys.readouterr().out

@@ -9,15 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Require Python 3.12 or later.
-- `AsyncMultiPool` and `apmap` are exported from `twat_mp` again (the `aio` extra provides `aiomultiprocess`).
-- Worker functions passed to `AsyncMultiPool` must be picklable; an unpicklable one raises `RuntimeError`.
+- Require Python 3.12 or later and `twat>=3.0.0`. All entry points use the host CLI launcher.
+- Use full option names such as `--workers` and `--n`. Inferred shortcuts such as `-w` are gone.
+  Unknown or repeated options and invalid integers such as `--workers=false` exit with status 2
+  before execution. Help never runs the command.
+- `twat_mp` exports `AsyncMultiPool` and `apmap` again and loads the `aio` extra only on use.
 
 ### Fixed
 
 - `AsyncMultiPool.imap` called a method that `aiomultiprocess.Pool` does not have.
-- A local worker function made `map` and `starmap` wait forever.
-- `apmap` failed because the decorated name shadows the function workers must import.
+- Async `map`, `starmap` and `imap` raise `RuntimeError` for unpicklable workers or arguments instead of hanging.
+- Both `@apmap` and `apmap(function)` work with module-level async functions.
+- The `pmap` command now prints valid decorator syntax.
 - The test environment now installs the async and benchmark plugins.
 
 ## [Unreleased]

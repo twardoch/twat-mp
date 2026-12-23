@@ -2,8 +2,10 @@
 """twat-mp: Parallel processing utilities for twat using pathos and aiomultiprocess."""
 
 from __future__ import annotations
-from .__version__ import __version__
 
+from twat.common.cli import run_cli
+
+from .__version__ import __version__
 
 # aiomultiprocess (the `aio` extra) is only needed when these are used.
 from twat_mp.async_mp import AsyncMultiPool, apmap
@@ -20,15 +22,14 @@ from twat_mp.mp import (
 )
 
 
-def main() -> None:
-    """Lightweight plugin entry point — prints the installed version.
+def _plugin_version() -> str:
+    """Print the installed twat-mp version."""
+    return f"twat-mp v{__version__}"
 
-    This is the callable used by the twat plugin registry.  The full CLI
-    dispatcher (Fire-based, with ``version``/``pmap``/``bench`` sub-commands)
-    is available via the ``twat-mp`` script entry point defined in
-    ``twat_mp.__main__``.
-    """
-    print(f"twat-mp v{__version__}")
+
+def main() -> None:
+    """Run the version-only ``twat mp`` command."""
+    run_cli(_plugin_version, name="twat mp")
 
 
 __all__ = [

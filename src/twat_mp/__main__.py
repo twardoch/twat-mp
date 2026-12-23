@@ -1,12 +1,12 @@
 # this_file: src/twat_mp/__main__.py
-"""Fire CLI entry point for twat-mp."""
+"""CLI entry point for twat-mp."""
 
 from __future__ import annotations
 
 import os
 import time
 
-import fire
+from twat.common.cli import run_cli
 
 from twat_mp.__version__ import __version__
 from twat_mp.mp import ProcessPool
@@ -19,22 +19,22 @@ def _version() -> str:
 
 def cmd_version() -> None:
     """Entry point: twat-mp-version."""
-    fire.Fire(_version, name="twat-mp-version")
+    run_cli(_version, name="twat-mp-version")
 
 
 def cmd_pmap() -> None:
     """Entry point: twat-mp-pmap — show pmap decorator usage."""
-    fire.Fire(_pmap_info, name="twat-mp-pmap")
+    run_cli(_pmap_info, name="twat-mp-pmap")
 
 
 def cmd_pfilter() -> None:
     """Entry point: twat-mp-pfilter — show pfilter usage."""
-    fire.Fire(_pfilter_info, name="twat-mp-pfilter")
+    run_cli(_pfilter_info, name="twat-mp-pfilter")
 
 
 def cmd_bench() -> None:
     """Entry point: twat-mp-bench — run a quick parallel benchmark."""
-    fire.Fire(_bench, name="twat-mp-bench")
+    run_cli(_bench, name="twat-mp-bench")
 
 
 def _pmap_info(workers: int | None = None) -> str:
@@ -51,7 +51,7 @@ def _pmap_info(workers: int | None = None) -> str:
         f"pmap: parallel process-map decorator using pathos ProcessPool.\n"
         f"Workers: {n}\n"
         f"Usage: @pmap  # decorates a single-arg function to map over an iterable in parallel.\n"
-        f"Example: from twat_mp import pmap; @pmap\ndef double(x): return x*2\nresult = list(double(range(10)))"
+        f"Example: from twat_mp import pmap\n@pmap\ndef double(x): return x*2\nresult = list(double(range(10)))"
     )
 
 
@@ -119,8 +119,8 @@ COMMANDS: dict[str, object] = {
 
 
 def main() -> None:
-    """Fire CLI dispatcher for twat-mp."""
-    fire.Fire(COMMANDS, name="twat-mp")
+    """CLI dispatcher for twat-mp."""
+    run_cli(COMMANDS, name="twat-mp")
 
 
 if __name__ == "__main__":

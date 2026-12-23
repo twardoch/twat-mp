@@ -9,11 +9,28 @@ Tests for the async multiprocessing functionality.
 """
 
 import asyncio
+import multiprocessing
+import subprocess
+import sys
 from typing import Any
 
 import pytest
 
 from twat_mp import AsyncMultiPool, apmap
+
+
+def test_import_does_not_load_async_extra() -> None:
+    subprocess.run(
+        [sys.executable, "-c", "import sys, twat_mp; assert 'aiomultiprocess' not in sys.modules"],
+        check=True,
+        timeout=5,
+    )
+
+
+def test_missing_async_extra_names_install_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "aiomultiprocess", None)
+    with pytest.raises(ImportError, match=r"twat-mp\[aio\]"):
+        AsyncMultiPool()
 
 
 async def async_double(x: int) -> int:
@@ -89,21 +106,34 @@ async def test_async_multi_pool_starmap() -> None:
     assert results == [3, 7, 11]
 
 
-@pytest.mark.asyncio
-async def test_apmap_decorator() -> None:
-    """Test the apmap decorator."""
-    results = await decorated_double(range(5))
-    assert results == [0, 2, 4, 6, 8]
+@pytest.mark.parametrize("direct", [True, False])
+async def test_apmap_decorator(direct: bool) -> None:
+    double = apmap(async_double) if direct else decorated_double
+    async with asyncio.timeout(10):
+        assert await double(range(5)) == [0, 2, 4, 6, 8]
 
 
-@pytest.mark.asyncio
-async def test_map_when_function_is_local_then_raises_instead_of_hanging() -> None:
+@pytest.mark.parametrize("method", ["map", "starmap", "imap"])
+@pytest.mark.parametrize("case", ["local-worker", "bad-argument", "closed-pipe"])
+async def test_unpicklable_work_fails_promptly(method: str, case: str) -> None:
     async def local(x: int) -> int:
         return x
 
-    async with AsyncMultiPool(processes=1) as pool:
+    worker = local if case == "local-worker" else async_double
+    item: Any = 1 if case == "local-worker" else local
+    if case == "closed-pipe":
+        # Ordinary pickle accepts it, but the queue's ForkingPickler rejects it.
+        item, writer = multiprocessing.Pipe(duplex=False)
+        item.close()
+        writer.close()
+    async with asyncio.timeout(5), AsyncMultiPool(processes=1) as pool:
         with pytest.raises(RuntimeError, match="picklable"):
-            await pool.map(local, range(2))
+            if method == "imap":
+                await anext(pool.imap(worker, [item]))
+            elif method == "starmap":
+                await pool.starmap(worker, [(item,)])
+            else:
+                await pool.map(worker, [item])
 
 
 @pytest.mark.asyncio

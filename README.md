@@ -84,7 +84,9 @@ python -m twat_mp version            # the same without the script
 twat mp                              # through twat: prints the version only
 ```
 
-`twat-mp-version`, `twat-mp-pmap`, `twat-mp-pfilter` and `twat-mp-bench` are shortcuts.
+`twat-mp-version`, `twat-mp-pmap`, `twat-mp-pfilter` and `twat-mp-bench` run the same
+commands directly. Use `--workers` in full. The item count is named `--n`.
+Adding `--help` to a complete command shows help without running it.
 
 ### Synchronous Parallelism
 
@@ -198,11 +200,11 @@ if __name__ == "__main__":
 
 #### Using `AsyncMultiPool`
 
-Combines `async/await` with multiprocessing.
+Define workers at module level. Both the worker and its arguments must be picklable.
 
 ```python
 import asyncio
-from twat_mp import AsyncMultiPool  # Requires 'aio' extra
+from twat_mp import AsyncMultiPool
 
 
 async def async_work(x):
@@ -211,30 +213,19 @@ async def async_work(x):
 
 
 async def main_async_pool():
-    # Ensure AsyncMultiPool is imported if 'aio' extra is installed
-    # and you intend to use these experimental features.
-    # from twat_mp import AsyncMultiPool
-
-    async with AsyncMultiPool() as pool:  # Experimental
+    async with AsyncMultiPool() as pool:
         results = await pool.map(async_work, range(5))
         print(f"AsyncMultiPool results: {results}")
         # Expected: AsyncMultiPool results: [0, 2, 4, 6, 8]
 
 
 if __name__ == "__main__":
-    # To run this example, ensure 'aio' extra is installed.
-    # You might need to check if AsyncMultiPool is available due to its optional dependency.
-    try:
-        from twat_mp import AsyncMultiPool
-
-        asyncio.run(main_async_pool())
-    except ImportError:
-        print("Async features not available. Install with 'pip install \"twat-mp[aio]\"'")
-    except RuntimeError as e:
-        print(f"Async example runtime error: {e}")  # Handles test hangs etc.
+    asyncio.run(main_async_pool())
 ```
 
 #### Using `@apmap` Decorator (Experimental)
+
+You can also keep the original function and call `await apmap(async_work)(range(5))`.
 
 ```python
 import asyncio
@@ -254,15 +245,7 @@ async def main_apmap_example():
 
 
 if __name__ == "__main__":
-    # To run this example, ensure 'aio' extra is installed.
-    try:
-        from twat_mp import apmap
-
-        asyncio.run(main_apmap_example())
-    except ImportError:
-        print("Async features not available. Install with 'pip install \"twat-mp[aio]\"'")
-    except RuntimeError as e:
-        print(f"Async example runtime error: {e}")
+    asyncio.run(main_apmap_example())
 ```
 
 ## Real-World Examples (Conceptual)
@@ -275,6 +258,7 @@ from twat_mp import ProcessPool
 
 # from PIL import Image # Requires: pip install Pillow
 import os
+import time
 
 
 def resize_image(image_path):
@@ -313,6 +297,7 @@ if __name__ == "__main__":
 ```python
 # Conceptual example for parallel web scraping
 from twat_mp import ThreadPool
+import time
 import requests
 # from bs4 import BeautifulSoup # Requires: pip install beautifulsoup4
 
@@ -393,15 +378,14 @@ The synchronous part of `twat-mp` is built around the Pathos library.
 
 These components rely on the `aiomultiprocess` library and are marked as experimental.
 
-- **`_check_aiomultiprocess()`**: A utility function that raises an `ImportError` if `aiomultiprocess` is not installed, guiding the user to install it via `pip install 'twat-mp[aio]'`.
-
 - **`AsyncMultiPool`**: An asynchronous context manager.
 
   - On `__aenter__`, it creates an `aiomultiprocess.Pool` instance. Users can specify the number of `processes`, an `initializer` function for workers, and `initargs`.
   - It provides `async` methods:
     - `map(func, iterable)`: Applies an `async` function `func` to each item in `iterable` in parallel.
     - `starmap(func, iterable)`: Similar to `map`, but unpacks argument tuples from `iterable`.
-    - `imap(func, iterable)`: Returns an async iterator that yields results as they complete.
+    - `imap(func, iterable)`: Consumes the entire iterable before yielding the first result.
+      Results follow input order, so a slow first item delays later ones. Use a finite iterable.
   - On `__aexit__`, it handles the shutdown of the `aiomultiprocess.Pool` gracefully (close, join) with a fallback to terminate if necessary. It also includes robust error handling during cleanup.
 
 - **`@apmap` Decorator**:
@@ -441,7 +425,7 @@ We encourage contributions to `twat-mp`! Please follow these guidelines:
 
 #### Dependencies
 
-- **Core:** `pathos` is a core dependency.
+- **Core:** `pathos` provides the pools and `twat>=3.0.0` provides the CLI launcher.
 - **Optional:** `aiomultiprocess` is an optional dependency, required for the experimental async features. It's managed via the `[aio]` extra in `pyproject.toml`.
 - Development dependencies (linters, testing tools) are listed under `[project.optional-dependencies]` (e.g., `test`, `dev`).
 

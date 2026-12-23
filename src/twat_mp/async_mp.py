@@ -50,6 +50,7 @@ import logging
 import pickle
 import traceback
 from functools import partial, wraps
+from multiprocessing.reduction import ForkingPickler
 from typing import (
     Any,
     TypeVar,
@@ -59,53 +60,22 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 # Set up logging
 logger = logging.getLogger(__name__)
 
-# Import aiomultiprocess conditionally to handle the case when it's not installed
-HAS_AIOMULTIPROCESS = False
-try:
-    import aiomultiprocess
-    from aiomultiprocess import Pool as AioPool
-
-    HAS_AIOMULTIPROCESS = True
-except ImportError:
-    aiomultiprocess = None
-
-    # Define a placeholder type for type checking
-    class AioPool:  # type: ignore
-        """Placeholder for aiomultiprocess.Pool when not available."""
-
-
 T = TypeVar("T")
 U = TypeVar("U")
-V = TypeVar("V")
 
 
-def _check_aiomultiprocess() -> None:
-    """
-    Check if aiomultiprocess is available and raise a standardized ImportError if not.
-
-    This is a utility function used throughout the module to ensure consistent
-    error messages when the optional aiomultiprocess dependency is not installed.
-
-    Raises:
-        ImportError: If aiomultiprocess is not installed, with instructions on how to install it.
-    """
-    if not HAS_AIOMULTIPROCESS:
-        raise ImportError(
-            "Required dependency 'aiomultiprocess' is not installed. "
-            "Please install it with: pip install 'twat-mp[aio]' or pip install aiomultiprocess"
-        )
-
-
-def _check_picklable(func: Callable[..., Any]) -> None:
-    """Fail at once on a function that workers cannot receive.
-
-    aiomultiprocess otherwise waits forever for a result that never comes.
-    """
+def _serialize(func: Callable[..., Any], *args: Any) -> bytes:
+    """Run queue reducers once, before the feeder can silently drop a task."""
     try:
-        pickle.dumps(func)
-    except (pickle.PicklingError, AttributeError, TypeError) as e:
-        msg = f"Worker function must be picklable (define it at module level): {e}"
-        raise RuntimeError(msg) from e
+        return bytes(ForkingPickler.dumps((func, args)))
+    except Exception as e:
+        raise RuntimeError(f"Worker function and arguments must be picklable: {e}") from e
+
+
+async def _run_task(payload: bytes) -> Any:
+    """Decode inside the coroutine so the pool propagates decoding failures."""
+    func, args = ForkingPickler.loads(payload)
+    return await func(*args)
 
 
 def _call_wrapped(wrapper: Any, item: Any) -> Awaitable[Any]:
@@ -132,36 +102,7 @@ class AsyncMultiPool:
         initargs: Arguments to pass to the initializer.
         pool: The underlying aiomultiprocess.Pool instance.
 
-    Example:
-        ```python
-        import asyncio
-
-        async def process_data():
-            # Create a pool with 4 worker processes
-            async with AsyncMultiPool(processes=4) as pool:
-                # Define an async worker function
-                async def work(item):
-                    await asyncio.sleep(0.1)  # Simulate I/O
-                    return item * 2
-
-                # Process items in parallel
-                results = await pool.map(work, range(10))
-                print(results)  # [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]
-
-                # Using starmap for unpacking arguments
-                async def add(a, b):
-                    await asyncio.sleep(0.1)
-                    return a + b
-
-                sum_results = await pool.starmap(add, [(1, 2), (3, 4), (5, 6)])
-                print(sum_results)  # [3, 7, 11]
-
-                # Using imap for processing results as they arrive
-                async for result in pool.imap(work, range(5)):
-                    print(f"Got result: {result}")
-
-        asyncio.run(process_data())
-        ```
+    Worker functions must be importable at module level and arguments must be picklable.
     """
 
     def __init__(
@@ -188,12 +129,17 @@ class AsyncMultiPool:
         Raises:
             ImportError: If aiomultiprocess is not installed.
         """
-        _check_aiomultiprocess()
+        try:
+            from aiomultiprocess import Pool  # noqa: PLC0415
+        except ImportError as e:
+            raise ImportError("Install 'twat-mp[aio]' to use async multiprocessing") from e
+
+        self._pool_class = Pool
         self.processes = processes
         self.initializer = initializer
         self.initargs = initargs or ()
         self.kwargs = kwargs
-        self.pool: AioPool | None = None
+        self.pool: Pool | None = None
         self._cleanup_attempted = False
 
     async def __aenter__(self) -> "AsyncMultiPool":
@@ -207,22 +153,19 @@ class AsyncMultiPool:
             The AsyncMultiPool instance (self) for method chaining.
 
         Raises:
-            ImportError: If aiomultiprocess is not installed.
             RuntimeError: If pool creation fails.
         """
-        _check_aiomultiprocess()
-        if aiomultiprocess is not None:  # This check is for type checking only
-            try:
-                self.pool = aiomultiprocess.Pool(
-                    self.processes,
-                    initializer=self.initializer,
-                    initargs=self.initargs,
-                    **self.kwargs,
-                )
-                logger.debug(f"Created AsyncMultiPool with {self.processes} processes")
-            except Exception as e:
-                logger.error(f"Failed to create AsyncMultiPool: {e}")
-                raise RuntimeError(f"Failed to create AsyncMultiPool: {e}") from e
+        try:
+            self.pool = self._pool_class(
+                self.processes,
+                initializer=self.initializer,
+                initargs=self.initargs,
+                **self.kwargs,
+            )
+            logger.debug(f"Created AsyncMultiPool with {self.processes} processes")
+        except Exception as e:
+            logger.error(f"Failed to create AsyncMultiPool: {e}")
+            raise RuntimeError(f"Failed to create AsyncMultiPool: {e}") from e
         return self
 
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
@@ -314,8 +257,7 @@ class AsyncMultiPool:
             List of results in the order of input items.
 
         Raises:
-            RuntimeError: If pool is not initialized.
-            ImportError: If aiomultiprocess is not installed.
+            RuntimeError: If the pool is not initialized or work fails.
 
         Example:
             ```python
@@ -328,13 +270,11 @@ class AsyncMultiPool:
                 print(results)  # [0, 2, 4, 6, 8]
             ```
         """
-        _check_aiomultiprocess()
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
-        _check_picklable(func)
         try:
-            return await self.pool.map(func, iterable)
+            return await self.pool.map(_run_task, (_serialize(func, item) for item in iterable))
         except Exception as e:
             logger.error(f"Error during parallel map operation: {e}")
             raise RuntimeError(f"Error during parallel map operation: {e}") from e
@@ -360,8 +300,7 @@ class AsyncMultiPool:
             List of results in the order of input items.
 
         Raises:
-            RuntimeError: If pool is not initialized.
-            ImportError: If aiomultiprocess is not installed.
+            RuntimeError: If the pool is not initialized or work fails.
 
         Example:
             ```python
@@ -378,56 +317,26 @@ class AsyncMultiPool:
                 print(results)  # [2, 12, 30]
             ```
         """
-        _check_aiomultiprocess()
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
-        _check_picklable(func)
         try:
-            return await self.pool.starmap(func, iterable)
+            return await self.pool.map(_run_task, (_serialize(func, *args) for args in iterable))
         except Exception as e:
             logger.error(f"Error during parallel starmap operation: {e}")
             raise RuntimeError(f"Error during parallel starmap operation: {e}") from e
 
     async def imap(self, func: Callable[[T], Awaitable[U]], iterable: Iterable[T]) -> AsyncIterator[U]:
         """
-        Async iterator version of map().
+        Consume the entire iterable before yielding results in input order.
 
-        This method returns an async iterator that yields results as they become
-        available, which can be more memory-efficient for large datasets or when
-        processing times vary significantly between items.
-
-        Args:
-            func: Async function to apply to each item.
-            iterable: Items to process.
-
-        Returns:
-            Async iterator yielding results as they become available.
-
-        Raises:
-            RuntimeError: If pool is not initialized.
-            ImportError: If aiomultiprocess is not installed.
-
-        Example:
-            ```python
-            async def process(x):
-                await asyncio.sleep(random.random())  # Variable processing time
-                return x * 2
-
-            async with AsyncMultiPool() as pool:
-                # Process and handle results as they arrive
-                async for result in pool.imap(process, range(10)):
-                    print(f"Got result: {result}")
-            ```
+        A slow item delays later results. Use a finite iterable.
         """
-        _check_aiomultiprocess()
         if not self.pool:
             raise RuntimeError("Pool not initialized. Use 'async with' statement.")
 
-        _check_picklable(func)
         try:
-            # PoolResult yields in input order, each as soon as it is ready
-            async for result in self.pool.map(func, iterable):
+            async for result in self.pool.map(_run_task, (_serialize(func, item) for item in iterable)):
                 yield result
         except Exception as e:
             logger.error(f"Error during parallel imap operation: {e}")
@@ -469,29 +378,20 @@ def apmap[T, U](
         asyncio.run(main())
         ```
     """
-    _check_aiomultiprocess()
 
     @wraps(func)
     async def wrapper(iterable: Iterable[T]) -> list[U]:
-        """
-        Apply the decorated async function to each item in the iterable in parallel.
-
-        This wrapper function creates an AsyncMultiPool, uses it to apply the
-        decorated function to each item in the iterable, and then cleans up the pool.
-
-        Args:
-            iterable: The items to process.
-
-        Returns:
-            A list of results from applying the function to each item.
-
-        Raises:
-            ImportError: If aiomultiprocess is not installed.
-            RuntimeError: If pool creation or execution fails.
-        """
+        # Only the decorator form rebinds the module-level worker name.
+        worker = func
         try:
-            async with AsyncMultiPool() as pool:
-                return await pool.map(partial(_call_wrapped, wrapper), iterable)
+            pickle.dumps(func)
+        except (pickle.PicklingError, AttributeError, TypeError):
+            worker = partial(_call_wrapped, wrapper)
+
+        pool = AsyncMultiPool()
+        try:
+            async with pool:
+                return await pool.map(worker, iterable)
         except Exception as e:
             logger.error(f"Error in apmap decorator: {e}")
             raise RuntimeError(f"Error in parallel processing: {e}") from e

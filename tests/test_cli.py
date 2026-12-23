@@ -1,62 +1,70 @@
 # this_file: tests/test_cli.py
 """CLI tests for twat-mp."""
 
-from __future__ import annotations
-
+import ast
 import subprocess
 import sys
+from collections.abc import Callable
+
+import pytest
+
+import twat_mp
+from twat_mp import __main__ as cli
 
 
-def _run(*args: str) -> subprocess.CompletedProcess:
+def _run(*args: str) -> str:
     return subprocess.run(
-        [sys.executable, "-m", "twat_mp", *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+        [sys.executable, "-m", "twat_mp", *args], capture_output=True, text=True, check=True, timeout=30
+    ).stdout
 
 
-def test_help_exits_zero() -> None:
-    """twat-mp --help exits 0 and prints output (Fire writes help to stderr)."""
-    r = _run("--help")
-    assert r.returncode == 0
-    out = r.stdout + r.stderr
-    assert "version" in out.lower() or "bench" in out.lower()
+@pytest.mark.parametrize("args", [(), ("pmap",), ("pfilter",), ("bench",)])
+def test_help(args: tuple[str, ...]) -> None:
+    assert "twat-mp" in _run(*args, "--help")
 
 
-def test_version_exits_zero() -> None:
-    """twat-mp version prints a semver string."""
-    r = _run("version")
-    assert r.returncode == 0
-    assert r.stdout.strip()
-
-
-def test_version_looks_like_semver() -> None:
-    """Version string contains at least one dot."""
-    r = _run("version")
-    assert "." in r.stdout
-
-
-def test_pmap_help() -> None:
-    """twat-mp pmap --help exits 0."""
-    r = _run("pmap", "--help")
-    assert r.returncode == 0
-
-
-def test_pfilter_help() -> None:
-    """twat-mp pfilter --help exits 0."""
-    r = _run("pfilter", "--help")
-    assert r.returncode == 0
-
-
-def test_bench_help() -> None:
-    """twat-mp bench --help exits 0."""
-    r = _run("bench", "--help")
-    assert r.returncode == 0
+def test_version() -> None:
+    assert _run("version").strip() == twat_mp.__version__
+    assert "." in twat_mp.__version__
 
 
 def test_bench_runs() -> None:
-    """twat-mp bench with small n completes successfully."""
-    r = _run("bench", "--n=4", "--workers=2")
-    assert r.returncode == 0
-    assert "sequential_s" in r.stdout or "speedup" in r.stdout
+    assert "sequential_s" in _run("bench", "--n=4", "--workers=2")
+
+
+@pytest.mark.parametrize("entry", [twat_mp.main, cli.cmd_version, cli.cmd_pmap, cli.cmd_pfilter, cli.cmd_bench])
+def test_entry_help(
+    entry: Callable[[], None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["twat-mp", "--help"])
+    entry()
+    assert "SYNOPSIS" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option", ["--workers=false", "-w=2"])
+def test_invalid_workers(option: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["twat-mp-pmap", option])
+    with pytest.raises(SystemExit, match=r"^2$"):
+        cli.cmd_pmap()
+
+
+def test_pmap_example() -> None:
+    ast.parse(_run("pmap").split("Example: ")[1])
+
+
+@pytest.mark.parametrize("extra", [[], ["--unknown"], ["--help"]])
+def test_dispatch(monkeypatch: pytest.MonkeyPatch, extra: list[str]) -> None:
+    calls = []
+
+    # No production command takes paths or boolean flags.
+    def probe(path: str, *, flag: bool = True) -> None:
+        calls.append((path, flag))
+
+    monkeypatch.setitem(cli.COMMANDS, "probe", probe)
+    monkeypatch.setattr(sys, "argv", ["twat-mp", "probe", "2024_01", "--flag=false", *extra])
+    if extra == ["--unknown"]:
+        with pytest.raises(SystemExit, match=r"^2$"):
+            cli.main()
+    else:
+        cli.main()
+    assert calls == ([] if extra else [("2024_01", False)])

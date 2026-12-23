@@ -34,11 +34,8 @@ classifiers = [
 # -------------------
 # External packages required for the project to function
 dependencies = [
-  "fire>=0.6.0",   # CLI framework
   "pathos>=0.3.3", # Parallel processing library
-  "twat>=1.8.1",
-  # Main twat package
-  # aiomultiprocess is now an optional dependency
+  "twat>=3.0.0",
 ]
 
 [[project.authors]]
