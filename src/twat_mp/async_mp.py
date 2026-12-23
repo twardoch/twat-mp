@@ -46,10 +46,14 @@ Example:
     ```
 """
 
+import io
 import logging
 import pickle
+import socket
 import traceback
+from contextlib import suppress
 from functools import partial, wraps
+from multiprocessing.connection import Connection
 from multiprocessing.reduction import ForkingPickler
 from typing import (
     Any,
@@ -69,11 +73,40 @@ async def _run_task[U](func: Callable[..., Awaitable[U]], *args: Any) -> U:
     return await func(*args)
 
 
+class _PreflightPickler(ForkingPickler):
+    """Remember the descriptors duplicated for one pickle so a failed one can release them."""
+
+    def __init__(self, file: io.BytesIO) -> None:
+        super().__init__(file)
+        self._copies: list[tuple[Callable[..., Any], tuple[Any, ...]]] = []
+
+    def reducer_override(self, obj: Any) -> Any:
+        """Record the registered reduction of connections and sockets; leave other objects alone."""
+        if type(obj) not in (Connection, socket.socket):
+            return NotImplemented
+        reduced: Any = self.dispatch_table[type(obj)](obj)
+        self._copies.append(reduced)
+        return reduced
+
+    def release(self) -> None:
+        """Rebuild and close each copy, as loading would; the original objects stay open."""
+        for rebuild, args in self._copies:
+            with suppress(OSError, EOFError):  # Keep the pickling error and try the other copies.
+                rebuild(*args).close()
+
+
 def _checked[T](func: Callable[..., Any], item: T) -> T:
     """Check the queue round trip while preserving the original arguments for scheduling."""
+    buffer = io.BytesIO()
+    pickler = _PreflightPickler(buffer)
     try:
+        try:
+            pickler.dump((func, item))
+        except Exception:
+            pickler.release()
+            raise
         # Loading redeems duplicated file descriptors so the temporary copy can close them.
-        ForkingPickler.loads(ForkingPickler.dumps((func, item)))
+        ForkingPickler.loads(buffer.getbuffer())
     except Exception as e:
         raise RuntimeError(f"Worker function and arguments must be picklable: {e}") from e
     return item

@@ -5,6 +5,15 @@ All notable changes to the `twat-mp` project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Async pool preflight no longer leaks a file descriptor for each connection or socket when another argument
+  in the same call cannot be pickled.
+- `README.md` links to the documentation in the GitHub repository, and `mkdocs.yml` no longer names a site
+  that does not exist.
+
 ## [3.0.0]
 
 ### Changed

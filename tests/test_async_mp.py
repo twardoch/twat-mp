@@ -10,8 +10,12 @@ Tests for the async multiprocessing functionality.
 
 import asyncio
 import multiprocessing
+import os
+import socket
 import subprocess
 import sys
+import time
+from multiprocessing.reduction import ForkingPickler
 from queue import SimpleQueue
 from typing import Any
 from unittest.mock import AsyncMock, Mock
@@ -168,6 +172,57 @@ def test_preflight_releases_duplicate_pipe_writer() -> None:
         assert reader.poll(1), "Preflight left a duplicate writer open"
         with pytest.raises(EOFError):
             reader.recv_bytes()
+
+
+def _open_descriptors() -> int:
+    return len(os.listdir("/dev/fd"))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="counts descriptors in /dev/fd")
+@pytest.mark.parametrize("kind", ["connection", "socket"])
+def test_preflight_releases_duplicates_when_later_argument_is_unpicklable(kind: str) -> None:
+    def unpicklable() -> None: ...
+
+    left: Any
+    right: Any
+    left, right = multiprocessing.Pipe() if kind == "connection" else socket.socketpair()
+
+    def fail() -> None:
+        with pytest.raises(RuntimeError, match="picklable"):
+            _checked(async_double, (left, right, unpicklable))
+
+    with left, right:
+        fail()  # The first duplicate starts multiprocessing's sharing thread, which keeps a listener open.
+        time.sleep(0.2)
+        before = _open_descriptors()
+        for _ in range(20):
+            fail()
+        # The sharing thread closes its copy just after handing it over.
+        deadline = time.monotonic() + 5
+        while (after := _open_descriptors()) > before and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert after <= before, f"20 failed calls left {after - before} descriptors open"
+
+        if kind == "connection":
+            left.send("still usable")
+            assert right.recv() == "still usable"
+        else:
+            left.sendall(b"still usable")
+            assert right.recv(12) == b"still usable"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="relies on Unix descriptor passing")
+def test_failed_preflight_keeps_duplicates_of_other_calls() -> None:
+    def unpicklable() -> None: ...
+
+    reader, writer = multiprocessing.Pipe(duplex=False)
+    with reader, writer:
+        in_flight = ForkingPickler.dumps(writer)
+        with pytest.raises(RuntimeError, match="picklable"):
+            _checked(async_double, (writer, unpicklable))
+        with ForkingPickler.loads(in_flight) as other:
+            other.send("from the other call")
+        assert reader.recv() == "from the other call"
 
 
 @pytest.mark.parametrize("method", ["map", "starmap", "imap"])

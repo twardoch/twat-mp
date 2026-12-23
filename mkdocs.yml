@@ -1,7 +1,6 @@
 # this_file: mkdocs.yml
 site_name: twat-mp
 site_description: Parallel processing utilities for Python — part of the twat toolkit
-site_url: https://twardoch.github.io/twat-mp/
 repo_url: https://github.com/twardoch/twat-mp
 repo_name: twardoch/twat-mp
 edit_uri: edit/main/docs/
