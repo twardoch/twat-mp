@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-24
+
+### Documentation
+
+- The code is the same as in the previous version.
+- The tests run on Windows as well as Linux and macOS.
+- `AGENTS.md` describes the layout, rules, checks and release of this package.
+- Finished and outdated entries are gone from the planning files.
+
 ## [3.0.1] - 2026-12-23
 
 ### Fixed
@@ -39,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `pmap` command now prints valid decorator syntax.
 - The test environment now installs the async and benchmark plugins.
 
-## [Unreleased]
+## Before 3.0.0
 
 ### Added
 
